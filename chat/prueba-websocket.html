@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><title>Prueba WebSocket</title></head>
+<body>
+  <input id="nombre" placeholder="Nombre">
+  <button id="conectar">Conectar</button><br>
+  <input id="texto" placeholder="Mensaje">
+  <button id="enviar">Enviar</button>
+  <pre id="registro"></pre>
+  <script>
+    const $ = id => document.getElementById(id);
+    const anotar = t => $("registro").textContent += t + "\n";
+    let ws;
+
+    $("conectar").onclick = () => {
+      if (ws) ws.close();
+      ws = new WebSocket("ws://localhost:8080");
+      ws.onopen = () => {
+        ws.send(JSON.stringify({evento: "UNIRSE", conversacionId: "con-general", usuarioId: $("nombre").value}));
+        anotar("Conectado");
+      };
+      ws.onmessage = e => anotar(e.data);
+      ws.onclose = () => anotar("Conexión cerrada");
+    };
+
+    $("enviar").onclick = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return anotar("Primero conecta");
+      ws.send(JSON.stringify({evento: "ENVIAR", conversacionId: "con-general", texto: $("texto").value}));
+    };
+  </script>
+</body>
+</html>
