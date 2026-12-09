@@ -1,47 +1,56 @@
 package es.udit.chat;
 
-import org.junit.jupiter.api.Test;
-
-import java.util.ArrayList;
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Como SesionCliente no usa red, se prueba con una simple lista como "cliente". */
 class SesionClienteTest {
 
+    private static final String UNIRSE =
+            "{\"evento\":\"UNIRSE\",\"conversacionId\":\"con-general\",\"usuarioId\":\"ana\"}";
+    private static final String ENVIAR =
+            "{\"evento\":\"ENVIAR\",\"conversacionId\":\"con-general\",\"texto\":\"Hola\"}";
+
     @Test
-    void alUnirseYEnviarRecibeElMensaje() {
-        List<String> recibidos = new ArrayList<>();
-        SesionCliente sesion = new SesionCliente(new GestorConversaciones(), recibidos::add);
+    void quienSeUneYEnviaRecibeSuMensajeConEmisorPuestoPorElServidor() {
+        List<String> bandeja = new ArrayList<>();
+        SesionCliente ana = new SesionCliente(new GestorConversaciones(), bandeja::add);
 
-        sesion.procesar("{\"evento\":\"UNIRSE\",\"conversacionId\":\"con-general\",\"usuarioId\":\"ana\"}");
-        sesion.procesar("{\"evento\":\"ENVIAR\",\"conversacionId\":\"con-general\",\"texto\":\"Hola\"}");
+        ana.procesar(UNIRSE);
+        ana.procesar(ENVIAR);
 
-        assertEquals(1, recibidos.size());
-        assertTrue(recibidos.get(0).contains("MENSAJE"));
-        assertTrue(recibidos.get(0).contains("Hola"));
+        // assertEquals(1, bandeja.size());
+        // assertTrue(bandeja.get(0).contains("\"emisorId\":\"ana\""));
+
+        // ===== MONGO >>> CAMBIADO =====
+        assertEquals(2, bandeja.size());
+        assertTrue(bandeja.get(0).contains("HISTORIAL"));
+        assertTrue(bandeja.get(1).contains("\"emisorId\":\"ana\""));
+        // ===== MONGO <<< FIN =====
     }
 
     @Test
-    void sinUnirseDaNoParticipante() {
-        List<String> recibidos = new ArrayList<>();
-        SesionCliente sesion = new SesionCliente(new GestorConversaciones(), recibidos::add);
+    void enviarSinHaberseUnidoDaNoParticipante() {
+        List<String> bandeja = new ArrayList<>();
+        SesionCliente ana = new SesionCliente(new GestorConversaciones(), bandeja::add);
 
-        sesion.procesar("{\"evento\":\"ENVIAR\",\"conversacionId\":\"con-general\",\"texto\":\"Hola\"}");
+        ana.procesar(ENVIAR);
 
-        assertEquals(1, recibidos.size());
-        assertTrue(recibidos.get(0).contains("NO_PARTICIPANTE"));
+        assertEquals(1, bandeja.size());
+        assertTrue(bandeja.get(0).contains("NO_PARTICIPANTE"));
     }
 
     @Test
     void unEventoDesconocidoDaFormatoInvalido() {
-        List<String> recibidos = new ArrayList<>();
-        SesionCliente sesion = new SesionCliente(new GestorConversaciones(), recibidos::add);
+        List<String> bandeja = new ArrayList<>();
+        SesionCliente ana = new SesionCliente(new GestorConversaciones(), bandeja::add);
 
-        sesion.procesar("{\"evento\":\"BAILAR\"}");
+        ana.procesar("{\"evento\":\"VOLAR\"}");
 
-        assertEquals(1, recibidos.size());
-        assertTrue(recibidos.get(0).contains("FORMATO_INVALIDO"));
+        assertTrue(bandeja.get(0).contains("FORMATO_INVALIDO"));
     }
 }

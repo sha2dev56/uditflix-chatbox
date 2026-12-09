@@ -1,60 +1,67 @@
 package es.udit.chat;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
-/** Cliente de terminal: un hilo escucha al servidor y el principal lee el teclado. */
+/**
+ * Cliente de prueba para la terminal. Es lo que más adelante hará la app
+ * Flutter, pero en pequeño: abrir la conexión, enviar y escuchar.
+ * Uso: ClienteConsola [nombre] [host] [puerto]
+ */
 public class ClienteConsola {
-
-    private static final String CONVERSACION = "con-general";
 
     public static void main(String[] args) throws IOException {
         String nombre = args.length > 0 ? args[0] : "anonimo";
-        Charset teclado = System.console() != null
-                ? System.console().charset() : Charset.defaultCharset();
+        String host = args.length > 1 ? args[1] : "localhost";
+        int puerto = args.length > 2 ? Integer.parseInt(args[2]) : 8082;
+        String conversacion = "con-general";
+        Gson gson = new Gson();
 
-        try (Socket socket = new Socket("localhost", ServidorChat.PUERTO)) {
-            BufferedReader entrada = new BufferedReader(
+        try (Socket socket = new Socket(host, puerto)) {
+            BufferedReader desdeServidor = new BufferedReader(
                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
-            PrintWriter salida = new PrintWriter(
+            PrintWriter haciaServidor = new PrintWriter(
                     new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
 
+            // Un hilo APARTE escucha lo que llega del servidor. Hace falta porque
+            // el hilo principal se queda bloqueado esperando que escribas.
             Thread escucha = new Thread(() -> {
                 try {
                     String linea;
-                    while ((linea = entrada.readLine()) != null) {
-                        System.out.println(linea);
+                    while ((linea = desdeServidor.readLine()) != null) {
+                        System.out.println("<< " + linea);
                     }
                 } catch (IOException e) {
-                    System.out.println("Conexión cerrada");
+                    // conexión cerrada
                 }
+                System.out.println("Conexión cerrada por el servidor");
             });
             escucha.setDaemon(true); // no impide que el programa termine
             escucha.start();
 
+            // Primero nos unimos a la conversación...
             JsonObject unirse = new JsonObject();
             unirse.addProperty("evento", Protocolo.UNIRSE);
-            unirse.addProperty("conversacionId", CONVERSACION);
+            unirse.addProperty("conversacionId", conversacion);
             unirse.addProperty("usuarioId", nombre);
-            salida.println(unirse);
-            System.out.println("Conectado como " + nombre + ". Escribe y pulsa Enter.");
+            haciaServidor.println(gson.toJson(unirse));
 
-            BufferedReader consola = new BufferedReader(new InputStreamReader(System.in, teclado));
+            // ...y después cada línea que escribas se envía como un mensaje.
+            BufferedReader teclado = new BufferedReader(new InputStreamReader(System.in));
             String texto;
-            while ((texto = consola.readLine()) != null) {
+            while ((texto = teclado.readLine()) != null) {
                 JsonObject enviar = new JsonObject();
                 enviar.addProperty("evento", Protocolo.ENVIAR);
-                enviar.addProperty("conversacionId", CONVERSACION);
+                enviar.addProperty("conversacionId", conversacion);
                 enviar.addProperty("texto", texto);
-                salida.println(enviar);
+                haciaServidor.println(gson.toJson(enviar));
             }
         }
     }
