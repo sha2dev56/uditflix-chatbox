@@ -1,16 +1,11 @@
 package es.udit.chat;
 
 import java.time.Instant;
-// ===== MONGO >>> NUEVO =====
 import java.util.List;
-// ===== MONGO <<< FIN =====
 import java.util.Map;
 import java.util.Set;
-// ===== MONGO >>> NUEVO =====
 import java.util.UUID;
-// ===== MONGO <<< FIN ====
 import java.util.concurrent.ConcurrentHashMap;
-//import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Guarda quién está en cada conversación y reparte los mensajes.
@@ -20,17 +15,14 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class GestorConversaciones {
 
-    // ===== MONGO >>> NUEVO =====
     /** Cuántos mensajes recibe un cliente al entrar en una conversación. */
     private static final int HISTORIAL_MAXIMO = 50;
-    // ===== MONGO <<< FIN =====
 
     // conversacionId -> conjunto de clientes unidos a ella.
     // ConcurrentHashMap permite que varios hilos lean y modifiquen el mapa
     // a la vez sin corromperlo (con un HashMap normal NO sería seguro).
     private final Map<String, Set<CanalCliente>> conversaciones = new ConcurrentHashMap<>();
 
-    // ===== MONGO >>> NUEVO =====
     // Dónde se guardan los mensajes (memoria o MongoDB): el gestor no lo sabe.
     private final RepositorioMensajes repositorio;
 
@@ -42,13 +34,9 @@ public class GestorConversaciones {
     public GestorConversaciones(RepositorioMensajes repositorio) {
         this.repositorio = repositorio;
     }
-    // ===== MONGO <<< FIN =====
-
-
 
     // Contador para los id de los mensajes. AtomicLong garantiza que dos
     // hilos nunca obtienen el mismo número, sin necesidad de bloquear nada.
-    //private final AtomicLong contadorMensajes = new AtomicLong();
 
     /** Añade un cliente a una conversación (la crea si no existía). */
     public void unir(String conversacionId, CanalCliente canal) {
@@ -89,35 +77,13 @@ public class GestorConversaciones {
      * podrían recibir los mensajes en distinto orden. Es un buen reto de
      * clase: ¿cómo se arregla? (pista: la palabra clave synchronized).
      */
-    // public Mensaje publicar(String conversacionId, String emisorId, String texto) {
-    //     long numero = contadorMensajes.incrementAndGet();
-    //     Mensaje mensaje = new Mensaje(
-    //             String.format("msg-%06d", numero), // msg-000001, msg-000002...
-    //             conversacionId,
-    //             emisorId,
-    //             texto,
-    //             Instant.now().toString()); // fecha UTC en formato ISO 8601
 
     //     // Convertimos a JSON UNA sola vez y se lo mandamos a todos.
-    //     String json = Protocolo.mensajeJson(mensaje);
 
-    //     Set<CanalCliente> unidos = conversaciones.get(conversacionId);
-    //     if (unidos != null) {
     //         // Recorrer un conjunto concurrente es seguro aunque otro hilo
     //         // entre o salga mientras tanto.
-    //         for (CanalCliente canal : unidos) {
-    //             try {
-    //                 canal.enviar(json);
-    //             } catch (RuntimeException e) {
     //                 // Si un cliente falla, los demás deben recibirlo igual.
-    //                 System.err.println("No se pudo enviar a un cliente: " + e.getMessage());
-    //             }
-    //         }
-    //     }
-    //     return mensaje;
-    // }
 
-        // ===== MONGO >>> CAMBIADO =====
     /**
      * Crea el mensaje, lo guarda y lo reparte a todos los unidos.
      * El SERVIDOR pone el id y la fecha, no el cliente.
@@ -161,9 +127,7 @@ public class GestorConversaciones {
         }
         return mensaje;
     }
-    // ===== MONGO <<< FIN =====
 
-    // ===== MONGO >>> NUEVO =====
     /** Los últimos mensajes de una conversación (vacío si la base de datos falla). */
     public List<Mensaje> historial(String conversacionId) {
         try {
@@ -173,8 +137,5 @@ public class GestorConversaciones {
             return List.of();
         }
     }
-    // ===== MONGO <<< FIN =====
-
-
 
 }

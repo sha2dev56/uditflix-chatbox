@@ -11,8 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 
-
-
 class GestorConversacionesTest {
 
     /** Cliente falso: en vez de un socket, guarda en una lista lo que recibe. */

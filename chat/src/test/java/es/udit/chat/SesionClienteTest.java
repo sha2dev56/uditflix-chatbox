@@ -23,14 +23,9 @@ class SesionClienteTest {
         ana.procesar(UNIRSE);
         ana.procesar(ENVIAR);
 
-        // assertEquals(1, bandeja.size());
-        // assertTrue(bandeja.get(0).contains("\"emisorId\":\"ana\""));
-
-        // ===== MONGO >>> CAMBIADO =====
         assertEquals(2, bandeja.size());
         assertTrue(bandeja.get(0).contains("HISTORIAL"));
         assertTrue(bandeja.get(1).contains("\"emisorId\":\"ana\""));
-        // ===== MONGO <<< FIN =====
     }
 
     @Test
