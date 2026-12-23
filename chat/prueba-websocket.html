@@ -1,66 +1,164 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <title>Prueba del chat</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDIT Chat</title>
+<style>
+  :root { --texto:#111827; --suave:#6b7280; --borde:#e5e7eb; --acento:#2563eb; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  [hidden] { display:none !important; }
+  body { font:14px/1.5 Inter,"Segoe UI",system-ui,sans-serif; color:var(--texto); background:#fff; height:100vh; height:100dvh; }
+  .app { height:100%; display:grid; grid-template-columns:240px minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  aside { background:#f9fafb; border-right:1px solid var(--borde); padding:20px 12px; display:flex; flex-direction:column; }
+  .marca { font-weight:600; font-size:15px; padding:0 8px 20px; }
+  .rotulo { font-size:12px; color:var(--suave); padding:0 8px 6px; }
+  .sala { padding:6px 8px; border-radius:6px; background:#eef0f3; font-weight:500; }
+  #estado { margin-top:auto; padding:12px 8px 0; border-top:1px solid var(--borde); font-size:13px; color:var(--suave); display:flex; align-items:center; gap:8px; }
+  #estado::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:#9ca3af; }
+  #estado.ok::before { background:#16a34a; }
+  .principal { display:flex; flex-direction:column; min-height:0; }
+  header { padding:14px 24px; border-bottom:1px solid var(--borde); }
+  h1 { font-size:15px; font-weight:600; }
+  header p { font-size:13px; color:var(--suave); }
+  #entrada { margin:auto; width:min(340px,100%); padding:24px; display:flex; flex-direction:column; gap:8px; }
+  #entrada h2 { font-size:20px; font-weight:600; }
+  #entrada p { color:var(--suave); margin-bottom:12px; }
+  label { font-size:13px; font-weight:500; }
+  input { width:100%; font:inherit; padding:9px 12px; border:1px solid #d1d5db; border-radius:6px; outline:none; }
+  input:focus { border-color:var(--acento); box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+  button { font:inherit; font-weight:500; border:0; border-radius:6px; padding:9px 18px; background:var(--acento); color:#fff; cursor:pointer; }
+  button:hover { background:#1d4ed8; }
+  button:disabled { opacity:.5; cursor:default; }
+  #chat { flex:1; display:flex; flex-direction:column; min-height:0; }
+  #mensajes { flex:1; overflow-y:auto; padding:12px 0; }
+  .fila { display:grid; grid-template-columns:36px minmax(0,1fr); gap:12px; padding:8px 24px; }
+  .fila:hover { background:#f9fafb; }
+  .avatar { width:36px; height:36px; border-radius:8px; background:#e5e7eb; color:#374151; display:grid; place-items:center; font-weight:600; }
+  .mio .avatar { background:#dbeafe; color:#1e40af; }
+  .autor { font-weight:600; margin-right:8px; }
+  .hora { font-size:12px; color:var(--suave); }
+  .globo { overflow-wrap:anywhere; white-space:pre-wrap; }
+  .vacio { color:var(--suave); text-align:center; padding:48px 24px; }
+  form.escribir { display:flex; gap:8px; padding:12px 24px 20px; }
+  #aviso { color:#b91c1c; font-size:13px; padding:8px 24px; }
+  #aviso:empty { display:none; }
+  @media (max-width:640px) { .app { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+    aside { padding:8px 16px; border-right:0; border-bottom:1px solid var(--borde); }
+    aside > :not(#estado) { display:none; } #estado { border:0; padding:0; } }
+</style>
 </head>
 <body>
-  <h1>Prueba del chat WebSocket</h1>
+<div class="app">
+  <aside>
+    <div class="marca">UDIT Chat</div>
+    <div class="rotulo">Canales</div>
+    <div class="sala"># general</div>
+    <div id="estado" role="status">Desconectado</div>
+  </aside>
+  <main class="principal">
+    <header>
+      <h1># general</h1>
+      <p>Conversación del grupo</p>
+    </header>
 
-  <!-- 1. Tu nombre y el botón para conectarte -->
-  <input id="nombre" placeholder="Tu nombre" value="ana">
-  <button onclick="conectar()">Conectar</button>
-  <br><br>
-  <!-- 2. El mensaje y el botón para enviarlo -->
-  <input id="texto" placeholder="Escribe un mensaje">
-  <button onclick="enviar()">Enviar</button>
+    <form id="entrada">
+      <h2>Unirse a la conversación</h2>
+      <p>Tu nombre será visible para los demás participantes.</p>
+      <label for="nombre">Nombre</label>
+      <input id="nombre" maxlength="30" required autofocus>
+      <button id="conectar">Conectar</button>
+    </form>
 
-  <!-- 3. Aquí se anota todo lo que pasa -->
-  <pre id="registro"></pre>
+    <section id="chat" hidden>
+      <div id="mensajes" aria-live="polite"></div>
+      <form class="escribir" id="formulario">
+        <input id="texto" placeholder="Mensaje a #general" aria-label="Mensaje" maxlength="1000" autocomplete="off">
+        <button id="enviar">Enviar</button>
+      </form>
+    </section>
+    <div id="aviso" role="alert"></div>
+  </main>
+</div>
 
-  <script>
-    const SERVIDOR = "ws://localhost:8080";  // el servidor Java
-    const CONVERSACION = "con-general";
-    let ws;                                  // la conexión WebSocket
+<script>
+  const SERVIDOR = "ws://localhost:8080";  // el servidor Java
+  const CONVERSACION = "con-general";
+  const $ = id => document.getElementById(id);
+  let ws, usuario;
 
-    // Añade una línea al registro de la página
-    function anotar(texto) {
-      document.getElementById("registro").textContent += texto + "\n";
-    }
+  function crear(clase, texto) {
+    const div = document.createElement("div");
+    div.className = clase;
+    if (texto !== undefined) div.textContent = texto; // textContent: nunca se interpreta como HTML
+    return div;
+  }
 
-    function conectar() {
-      ws = new WebSocket(SERVIDOR);
+  function pintar(m) {
+    const lista = $("mensajes");
+    lista.querySelector(".vacio")?.remove();
+    const fila = crear(m.emisorId === usuario ? "fila mio" : "fila");
+    const cuerpo = crear("cuerpo");
+    const hora = new Date(m.enviadoEn).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    cuerpo.append(crear("autor", m.emisorId), crear("hora", hora), crear("globo", m.texto));
+    cuerpo.querySelectorAll(".autor, .hora").forEach(e => e.style.display = "inline");
+    fila.append(crear("avatar", m.emisorId.charAt(0).toUpperCase()), cuerpo);
+    lista.append(fila);
+    lista.scrollTop = lista.scrollHeight;
+  }
 
-      // Se ejecuta cuando la conexión se abre
-      ws.onopen = () => {
-        anotar("Conectado al servidor");
-        // Primer mensaje del protocolo: UNIRSE a la conversación
-        ws.send(JSON.stringify({
-          evento: "UNIRSE",
-          conversacionId: CONVERSACION,
-          usuarioId: document.getElementById("nombre").value
-        }));
-      };
+  function estado(texto, conectado) {
+    $("estado").textContent = texto;
+    $("estado").className = conectado ? "ok" : "";
+    $("enviar").disabled = !conectado;
+  }
 
-      // Se ejecuta cada vez que el servidor nos envía algo
-      ws.onmessage = (e) => anotar("Recibido: " + e.data);
+  $("entrada").onsubmit = e => {
+    e.preventDefault();
+    usuario = $("nombre").value.trim();
+    if (!usuario) return;
+    $("aviso").textContent = "";
+    $("conectar").disabled = true;
+    estado("Conectando...", false);
+    ws = new WebSocket(SERVIDOR);
 
-      ws.onerror = () => anotar("Error en la conexión");
-      ws.onclose = () => anotar("Conexión cerrada");
-    }
+    ws.onopen = () => {
+      $("entrada").hidden = true;
+      $("chat").hidden = false;
+      estado("Conectado como " + usuario, true);
+      ws.send(JSON.stringify({ evento: "UNIRSE", conversacionId: CONVERSACION, usuarioId: usuario }));
+      $("texto").focus();
+    };
 
-    function enviar() {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        // Segundo mensaje del protocolo: ENVIAR un texto
-        ws.send(JSON.stringify({
-          evento: "ENVIAR",
-          conversacionId: CONVERSACION,
-          texto: document.getElementById("texto").value
-        }));
-      } else {
-        anotar("Primero pulsa Conectar");
+    ws.onmessage = e => {
+      const d = JSON.parse(e.data);
+      if (d.evento === "HISTORIAL") {
+        $("mensajes").replaceChildren(crear("vacio", "Todavía no hay mensajes en este canal."));
+        d.mensajes.forEach(pintar);
+      } else if (d.evento === "MENSAJE") {
+        pintar(d.mensaje);
+      } else if (d.evento === "ERROR") {
+        $("aviso").textContent = d.mensaje;
       }
-    }
-  </script>
+    };
+
+    ws.onclose = () => {
+      estado("Desconectado", false);
+      $("conectar").disabled = false;
+      $("entrada").hidden = false;
+      $("chat").hidden = true;
+      $("aviso").textContent = "Sin conexión. Comprueba que el servidor está arrancado y vuelve a conectar.";
+    };
+  };
+
+  $("formulario").onsubmit = e => {
+    e.preventDefault();
+    const texto = $("texto").value.trim();
+    if (!texto || ws?.readyState !== WebSocket.OPEN) return;
+    $("aviso").textContent = "";
+    ws.send(JSON.stringify({ evento: "ENVIAR", conversacionId: CONVERSACION, texto }));
+    $("texto").value = "";
+  };
+</script>
 </body>
 </html>
